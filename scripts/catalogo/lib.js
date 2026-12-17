@@ -129,8 +129,16 @@ function parseSeasonNumber(folderName) {
 
 function parseEpisode(fileName) {
   const base = fileName.replace(/\.[^.]+$/, '');
-  const match = base.match(/S\d+\s*E(\d+)(?:\s+-\s+(.+))?$/i) ?? base.match(/(?:Epis[oó]dio|Especial)\s*(\d+)\s*[-–:.]*\s*(.*)$/i);
-  if (match) return {number: Number(match[1]), title: match[2]?.trim() || null};
+  const named = base.match(/(?:Epis[oó]dio|Especial)\s*(\d+)\s*[-–:.]*\s*(.*)$/i);
+  if (named) return {number: Number(named[1]), title: named[2]?.trim() || null};
+  // S01E01, S07.E.01, 14x01, Simp.11.Ep01: the season comes along so callers can check it against the folder.
+  const coded = base.match(/S(\d+)[\s._-]*E[\s._-]*(\d+)/i)
+    ?? base.match(/(\d+)x(\d+)/i)
+    ?? base.match(/(\d+)[\s._-]*Ep[\s._-]*(\d+)/i);
+  if (coded) {
+    const title = base.slice(coded.index + coded[0].length).match(/^\s+-\s+(.+)$/)?.[1].trim() || null;
+    return {season: Number(coded[1]), number: Number(coded[2]), title};
+  }
   const anyNumber = base.match(/(\d+)/);
   return anyNumber ? {number: Number(anyNumber[1]), title: null} : null;
 }
@@ -143,10 +151,21 @@ async function fetchImdbPoster(imdbId) {
         'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
       },
     });
+    // IMDb often answers 202 with a bot challenge instead of the page; fall back to its suggestion API.
+    if (response.status === 200) {
+      const html = await response.text();
+      const match = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
+      if (match && match[1].startsWith('https://')) return match[1];
+    }
+  } catch {
+    // fall through to the suggestion API
+  }
+  try {
+    const response = await fetch(`https://v2.sg.media-imdb.com/suggestion/t/${imdbId}.json`);
     if (!response.ok) return null;
-    const html = await response.text();
-    const match = html.match(/<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i);
-    return match && match[1].startsWith('https://') ? match[1] : null;
+    const data = await response.json();
+    const url = data.d?.find(entry => entry.id === imdbId)?.i?.imageUrl;
+    return url?.startsWith('https://') ? url : null;
   } catch {
     return null;
   }

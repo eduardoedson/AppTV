@@ -45,7 +45,9 @@ async function readSeasons(token, series, warnings) {
     for (const file of files) {
       const parsed = parseEpisode(file.name);
       if (!parsed) warnings.push(`${series.id} T${seasonNumber}: sem número de episódio em "${file.name}"`);
-      else if (byNumber.has(parsed.number)) warnings.push(`${series.id} T${seasonNumber}: episódio ${parsed.number} repetido`);
+      else if (parsed.season !== undefined && parsed.season !== seasonNumber) {
+        warnings.push(`${series.id} T${seasonNumber}: "${file.name}" é de outra temporada; ignorado`);
+      } else if (byNumber.has(parsed.number)) warnings.push(`${series.id} T${seasonNumber}: episódio ${parsed.number} repetido`);
       else byNumber.set(parsed.number, {file, parsed});
     }
     const episodes = [...byNumber.keys()].sort((a, b) => a - b).map(number => {

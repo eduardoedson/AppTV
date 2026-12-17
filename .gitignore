@@ -95,3 +95,6 @@ desktop.ini
 
 # Captured TV logs
 /logs/
+
+# Saída dos scripts de scraping (links temporários, presos ao IP)
+/scripts/aniture/output/

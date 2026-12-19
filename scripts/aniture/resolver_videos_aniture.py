@@ -122,7 +122,7 @@ JS_API = """async ({post, type, nume}) => {
 }"""
 
 
-def coletar_embeds(urls: list[str], cache: dict[str, dict], timeout_s: int = 60) -> None:
+def coletar_embeds(urls: list[str], cache: dict[str, dict], timeout_s: int = 60, pausa_s: float = 3) -> None:
     """Preenche cache[url]['embeds'] para as URLs que ainda não têm."""
     pendentes = [u for u in urls if not cache.get(u, {}).get("embeds")]
     if not pendentes:
@@ -146,13 +146,25 @@ def coletar_embeds(urls: list[str], cache: dict[str, dict], timeout_s: int = 60)
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
             for i, url in enumerate(pendentes, 1):
                 item = cache.setdefault(url, {"url": url})
+                if i > 1 and pausa_s > 0:
+                    time.sleep(pausa_s)  # não sobrecarregar o servidor do site (dá erro 522 quando sobrecarregado)
                 try:
-                    page.goto(url, wait_until="domcontentloaded", timeout=timeout_s * 1000)
-                    # se cair no desafio do Cloudflare, espera o player aparecer
-                    page.wait_for_selector(
-                        ".dooplay_player_option, iframe.metaframe, iframe[src*='blogger.com/video']",
-                        timeout=timeout_s * 1000,
-                    )
+                    # o site às vezes responde com erro HTTP (limite de acessos/Cloudflare): espera e tenta de novo
+                    for tentativa, espera in enumerate((5, 15, 30, None), 1):
+                        try:
+                            page.goto(url, wait_until="domcontentloaded", timeout=timeout_s * 1000)
+                            # se cair no desafio do Cloudflare, espera o player aparecer
+                            page.wait_for_selector(
+                                ".dooplay_player_option, iframe.metaframe, iframe[src*='blogger.com/video']",
+                                timeout=timeout_s * 1000,
+                            )
+                            break
+                        except Exception as e:
+                            if espera is None:
+                                raise
+                            print(f"  [{i}/{len(pendentes)}] {_rotulo(url)}: falhou ({str(e).splitlines()[0][:80]}),"
+                                  f" tentando de novo em {espera}s...", file=sys.stderr)
+                            time.sleep(espera)
                     embeds, faltando = _embeds_do_html(page.content())
                     for f in faltando:
                         emb = page.evaluate(JS_API, f)
@@ -321,6 +333,8 @@ def main() -> int:
     ap.add_argument("-t", "--temporadas", type=_parse_numeros, help="temporadas, ex.: 1 | 1,3 | 5-7")
     ap.add_argument("-e", "--episodios", type=_parse_numeros, help="episódios dentro das temporadas, ex.: 1-5,10")
     ap.add_argument("--ep", type=_parse_eps, help="episódios específicos, ex.: 2x05,3x01-3x04")
+    ap.add_argument("--pausa", type=float, default=3,
+                    help="segundos de espera entre uma página de episódio e a próxima. Padrão: 3 (0 desliga)")
     ap.add_argument("--so-embeds", action="store_true", help="só coleta as URLs do player (passo 1)")
     ap.add_argument("--refazer-embeds", action="store_true", help="ignora o cache e reabre as páginas selecionadas")
     args = ap.parse_args()
@@ -389,7 +403,7 @@ def main() -> int:
         return itens
 
     try:
-        coletar_embeds(urls, cache)
+        coletar_embeds(urls, cache, pausa_s=args.pausa)
     finally:
         salvar()  # não perde o progresso se der Ctrl+C no meio
 

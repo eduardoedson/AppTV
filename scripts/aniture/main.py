@@ -52,6 +52,8 @@ def main() -> int:
     ap.add_argument("--ep", help="episódios específicos, ex.: 2x05,3x01-3x04")
     ap.add_argument("-d", "--destino", help="pasta dos MP4. Padrão: scripts/aniture/output/<slug>/")
     ap.add_argument("--workers", type=int, help="downloads simultâneos no passo 3. Padrão: 3")
+    ap.add_argument("--pausa", type=float,
+                    help="segundos entre páginas de episódio no passo 2. Padrão: 3 (0 desliga)")
     ap.add_argument("--sem-lista", action="store_true",
                     help="pula o passo 1 e usa a lista de episódios já salva")
     ap.add_argument("--sem-download", action="store_true", help="para depois do passo 2 (não baixa)")
@@ -89,7 +91,8 @@ def main() -> int:
     else:
         rodar("Passo 1/3: listando episódios", "scrap_aniture.py", [args.url])
 
-    rodar("Passo 2/3: resolvendo URLs dos vídeos", "resolver_videos_aniture.py", [str(links), *selecao])
+    pausa = [] if args.pausa is None else ["--pausa", str(args.pausa)]
+    rodar("Passo 2/3: resolvendo URLs dos vídeos", "resolver_videos_aniture.py", [str(links), *selecao, *pausa])
 
     if args.sem_download:
         print(f"\nPronto (sem download). URLs em {videos_json}", file=sys.stderr)

@@ -6,6 +6,21 @@ import {resolveDriveRequest} from '../services/driveRequest';
 const CACHE_KEY = 'apptv.catalog.v1';
 const MAX_CATALOG_BYTES = 5 * 1024 * 1024;
 
+// Counts UTF-8 bytes without building big intermediate strings (a global regex over a multi-MB catalog runs Hermes out of memory)
+const utf8ByteLength = (text: string) => {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      bytes += 4;
+      i++;
+    } else bytes += 3;
+  }
+  return bytes;
+};
+
 export const assertCatalogUrl = (url: string) => {
   const trimmed = url.trim();
   if (!/^https:\/\/[^\s]+$/i.test(trimmed)) throw new Error('A URL do catálogo deve usar HTTPS.');
@@ -13,9 +28,10 @@ export const assertCatalogUrl = (url: string) => {
 };
 
 export const loadCachedCatalog = async (): Promise<Catalog | null> => {
-  const cached = await AsyncStorage.getItem(CACHE_KEY);
-  if (!cached) return null;
   try {
+    // Reading a very large cached value can fail on Android; treat that as no cache
+    const cached = await AsyncStorage.getItem(CACHE_KEY);
+    if (!cached) return null;
     return validateCatalog(JSON.parse(cached)).catalog;
   } catch {
     return null;
@@ -32,7 +48,7 @@ export const fetchCatalog = async (url: string): Promise<ValidatedCatalog> => {
   const length = Number(response.headers.get('content-length') ?? 0);
   if (length > MAX_CATALOG_BYTES) throw new Error('O catálogo excede o limite de 5 MB.');
   const text = await response.text();
-  if (encodeURIComponent(text).replace(/%[0-9A-F]{2}|./gi, 'x').length > MAX_CATALOG_BYTES) throw new Error('O catálogo excede o limite de 5 MB.');
+  if (utf8ByteLength(text) > MAX_CATALOG_BYTES) throw new Error('O catálogo excede o limite de 5 MB.');
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);

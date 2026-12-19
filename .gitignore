@@ -99,3 +99,4 @@ desktop.ini
 # Saída dos scripts de scraping (links temporários, presos ao IP)
 /scripts/aniture/output/
 /scripts/animesdigital/output/
+/scripts/redecanais/output/

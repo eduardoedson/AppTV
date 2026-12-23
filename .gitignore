@@ -101,3 +101,8 @@ desktop.ini
 /scripts/animesdigital/output/
 /scripts/redecanais/output/
 /scripts/redecanais/links.txt
+/scripts/youtube/output/
+/scripts/youtube/links.txt
+/scripts/youtube/*cookies*.txt
+
+__pycache__/

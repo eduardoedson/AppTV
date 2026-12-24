@@ -36,7 +36,16 @@ interface Entry {
 }
 
 type LibraryTab = 'all' | 'movie' | 'series';
-type SortDirection = 'asc' | 'desc';
+type SortMode = 'recent' | 'asc' | 'desc';
+
+// The sort button cycles through these; the library opens on the most recently added titles
+const NEXT_SORT_MODE: Record<SortMode, SortMode> = {recent: 'asc', asc: 'desc', desc: 'recent'};
+const SORT_LABEL: Record<SortMode, string> = {recent: 'Recentes', asc: 'A–Z', desc: 'Z–A'};
+
+const addedTime = (item: CatalogItem) => {
+  const time = item.addedAt ? Date.parse(item.addedAt) : NaN;
+  return Number.isFinite(time) ? time : 0;
+};
 
 function CatalogSkeleton({ columnCount }: { columnCount: number }) {
   return (
@@ -109,7 +118,7 @@ export function LibraryScreen({ navigation }: Props) {
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [focusedItemId, setFocusedItemId] = useState<string | null>(null);
   const [selectedTab, setSelectedTab] = useState<LibraryTab>('all');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+  const [sortMode, setSortMode] = useState<SortMode>('recent');
 
   // Show the installed version and check for a new one (cached for 30 minutes)
   useFocusEffect(
@@ -146,22 +155,22 @@ export function LibraryScreen({ navigation }: Props) {
     () => buildEntries(app.catalog?.items ?? [], rows),
     [app.catalog, rows],
   );
-  const entries = useMemo(
-    () =>
-      allEntries
-        .filter(
-          entry => selectedTab === 'all' || entry.item.type === selectedTab,
-        )
-        .sort((left, right) => {
-          const comparison = left.item.title.localeCompare(
-            right.item.title,
-            'pt-BR',
-            {numeric: true, sensitivity: 'base'},
-          );
-          return sortDirection === 'asc' ? comparison : -comparison;
-        }),
-    [allEntries, selectedTab, sortDirection],
-  );
+  const entries = useMemo(() => {
+    // Catalog position breaks ties between titles added on the same day: later in the file means added later
+    const catalogIndex = new Map(allEntries.map((entry, index) => [entry.item.id, index]));
+    const byTitle = (left: Entry, right: Entry) =>
+      left.item.title.localeCompare(right.item.title, 'pt-BR', {numeric: true, sensitivity: 'base'});
+    return allEntries
+      .filter(entry => selectedTab === 'all' || entry.item.type === selectedTab)
+      .sort((left, right) => {
+        if (sortMode === 'asc') return byTitle(left, right);
+        if (sortMode === 'desc') return byTitle(right, left);
+        return (
+          addedTime(right.item) - addedTime(left.item) ||
+          (catalogIndex.get(right.item.id) ?? 0) - (catalogIndex.get(left.item.id) ?? 0)
+        );
+      });
+  }, [allEntries, selectedTab, sortMode]);
   const movieCount = useMemo(
     () => allEntries.filter(entry => entry.item.type === 'movie').length,
     [allEntries],
@@ -185,7 +194,7 @@ export function LibraryScreen({ navigation }: Props) {
   }, []);
 
   const invertSort = useCallback(() => {
-    setSortDirection(current => (current === 'asc' ? 'desc' : 'asc'));
+    setSortMode(current => NEXT_SORT_MODE[current]);
     setFocusedItemId(null);
   }, []);
 
@@ -332,8 +341,8 @@ export function LibraryScreen({ navigation }: Props) {
             />
             <View style={styles.tabDivider} />
             <TVButton
-              label={sortDirection === 'asc' ? 'A–Z' : 'Z–A'}
-              icon={sortDirection === 'asc' ? '↓' : '↑'}
+              label={SORT_LABEL[sortMode]}
+              icon={sortMode === 'desc' ? '↑' : '↓'}
               compact
               onPress={invertSort}
               style={styles.sortButton}
@@ -349,7 +358,7 @@ export function LibraryScreen({ navigation }: Props) {
           ) : (
             <View style={styles.catalogFocusGuide}>
               <FlatList
-                key={`catalog-${selectedTab}-${sortDirection}-${columnCount}`}
+                key={`catalog-${selectedTab}-${sortMode}-${columnCount}`}
                 data={entries}
                 keyExtractor={entry => entry.item.id}
                 numColumns={columnCount}

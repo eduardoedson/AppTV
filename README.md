@@ -10,13 +10,13 @@
 
 <!-- APP_VERSION_START -->
 <p align="center">
-  <img alt="Versão 1.34" src="https://img.shields.io/badge/vers%C3%A3o-1.34-7C3AED">
-  <img alt="Build 35" src="https://img.shields.io/badge/build-35-2563EB">
+  <img alt="Versão 1.35" src="https://img.shields.io/badge/vers%C3%A3o-1.35-7C3AED">
+  <img alt="Build 36" src="https://img.shields.io/badge/build-36-2563EB">
   <img alt="Android TV" src="https://img.shields.io/badge/plataforma-Android%20TV-16A34A">
   <img alt="Uso privado" src="https://img.shields.io/badge/distribui%C3%A7%C3%A3o-privada-374151">
 </p>
 
-> **Versão publicada:** `1.34` · **Build:** `35` · **Publicada em:** 23/12/2026
+> **Versão publicada:** `1.35` · **Build:** `36` · **Publicada em:** 24/12/2026
 <!-- APP_VERSION_END -->
 
 O AppTV é feito em React Native TV e transforma um catálogo JSON em uma experiência completa para controle remoto. Catálogo, vídeos, legendas e atualizações podem ficar no **Google Drive privado**, acessados pela API oficial com uma conta autorizada.
